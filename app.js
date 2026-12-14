@@ -40,6 +40,7 @@ const DB_STORAGE_VERSION = 2;
 let csrfToken = '';
 let totalImpresoras = 0;
 let impresorasInventario = [];
+let airesInventario = [];
 const preventivosSeleccionados = new Set();
 
 function cargarDB() {
@@ -106,7 +107,8 @@ async function mostrarApp() {
     await Promise.all([
         cargarInventarioDesdeBackend(),
         cargarOperacionesDesdeBackend(),
-        cargarResumenImpresorasDesdeBackend()
+        cargarResumenImpresorasDesdeBackend(),
+        cargarAiresDesdeBackend()
     ]);
     document.getElementById('login-screen')?.classList.add('hidden');
     document.getElementById('app-shell')?.classList.remove('hidden');
@@ -1009,6 +1011,157 @@ async function guardarImpresora(evento, id = null) {
         cargarDashboard();
     } catch (error) {
         alert(`La impresora se ${id ? 'actualizó' : 'guardó'}, pero no se pudo actualizar la lista. Recarga el inventario.`);
+    }
+}
+
+async function cargarAiresDesdeBackend() {
+    const response = await fetch('backend/api.php?action=aires', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok || !Array.isArray(result.data)) {
+        throw new Error(result.error || 'No se pudo leer el inventario de aires acondicionados.');
+    }
+    airesInventario = result.data.map(aire => ({
+        id: aire.codigo,
+        aireId: Number(aire.id),
+        tipo: aire.tipo,
+        marca: aire.marca,
+        modelo: aire.modelo,
+        capacidad: aire.capacidad,
+        serial: aire.serial || '',
+        dependencia: aire.dependencia,
+        sede: aire.sede,
+        responsable: aire.responsable,
+        tecnicoResponsable: aire.tecnico_responsable,
+        estado: aire.condicion,
+        observacion: aire.observacion
+    }));
+    cargarAires(document.getElementById('buscar-aire')?.value || '');
+}
+
+function filtrarAires() {
+    cargarAires(document.getElementById('buscar-aire')?.value || '');
+}
+
+function cargarAires(filtro = '') {
+    const tabla = document.getElementById('tabla-aires');
+    if (!tabla) return;
+    const termino = filtro.trim().toLowerCase();
+    let datos = [...airesInventario];
+    if (termino) {
+        datos = datos.filter(aire => [
+            aire.id, aire.tipo, aire.marca, aire.modelo, aire.capacidad,
+            aire.serial, aire.sede, aire.dependencia, aire.responsable,
+            aire.tecnicoResponsable, aire.estado
+        ].some(valor => String(valor || '').toLowerCase().includes(termino)));
+    }
+    tabla.innerHTML = datos.map(aire => `
+        <tr>
+            <td data-label="Código"><strong>${escaparHTML(aire.id)}</strong></td>
+            <td data-label="Tipo">${escaparHTML(aire.tipo)}</td>
+            <td data-label="Marca">${escaparHTML(aire.marca)}</td>
+            <td data-label="Modelo">${escaparHTML(aire.modelo)}</td>
+            <td data-label="Capacidad">${escaparHTML(aire.capacidad)}</td>
+            <td data-label="Ubicación">${escaparHTML(aire.sede)}</td>
+            <td data-label="Dependencia">${escaparHTML(aire.dependencia)}</td>
+            <td data-label="Responsable">${escaparHTML(aire.responsable)}</td>
+            <td data-label="Técnico responsable">${escaparHTML(aire.tecnicoResponsable || 'Sin asignar')}</td>
+            <td data-label="Estado">${etiquetaEstado(aire.estado)}</td>
+            <td data-label="Acciones">
+                <button class="btn-text" type="button" onclick="abrirFormAire(${aire.aireId})">Editar</button>
+                <button class="btn-text btn-eliminar" type="button" onclick="eliminarAire(${aire.aireId})">Eliminar</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function abrirFormAire(id = null) {
+    const aire = id ? airesInventario.find(item => item.aireId === Number(id)) : null;
+    if (id && !aire) return alert('No se encontró el aire acondicionado seleccionado.');
+    let tecnicosActivos;
+    try {
+        tecnicosActivos = await cargarTecnicosDesdeBackend();
+    } catch (error) {
+        alert(error.message || 'No se pudieron cargar los técnicos habilitados.');
+        return;
+    }
+    if (!tecnicosActivos?.length) return alert('No hay técnicos habilitados para asignar.');
+    const dependencias = obtenerDependenciasEquipo();
+    const dependenciaSeleccionada = normalizarNombreDependencia(aire?.dependencia);
+
+    document.getElementById('modal-cuerpo').innerHTML = `
+        <h2>${aire ? 'Editar Aire Acondicionado' : 'Registrar Aire Acondicionado'}</h2>
+        <form onsubmit="guardarAire(event, ${aire ? aire.aireId : 'null'})">
+            <label>Código</label><input name="codigo" required maxlength="50" value="${escaparHTML(aire?.id || '')}" ${aire ? 'readonly' : ''}>
+            <label>Tipo</label><select name="tipo" required>
+                ${['Split', 'Cassette', 'Piso-techo', 'Ventana', 'Central'].map(tipo => `<option ${aire?.tipo === tipo ? 'selected' : ''}>${tipo}</option>`).join('')}
+            </select>
+            <label>Marca</label><input name="marca" required maxlength="50" value="${escaparHTML(aire?.marca || '')}">
+            <label>Modelo</label><input name="modelo" required maxlength="100" value="${escaparHTML(aire?.modelo || '')}">
+            <label>Serial</label><input name="serial" maxlength="100" value="${escaparHTML(aire?.serial || '')}">
+            <label>Capacidad</label><input name="capacidad" required maxlength="50" placeholder="Ej: 24.000 BTU" value="${escaparHTML(aire?.capacidad || '')}">
+            <label>Dependencia</label><select name="dependencia" required>
+                <option value="">Seleccione una dependencia...</option>
+                ${dependencias.map(dependencia => `<option value="${escaparHTML(dependencia)}" ${dependenciaSeleccionada === normalizarNombreDependencia(dependencia) ? 'selected' : ''}>${escaparHTML(dependencia)}</option>`).join('')}
+            </select>
+            <label>Sede o ubicación</label><input name="sede" maxlength="100" value="${escaparHTML(aire?.sede || '')}">
+            <label>Responsable</label><input name="responsable" maxlength="100" value="${escaparHTML(aire?.responsable === 'Sin asignar' ? '' : aire?.responsable || '')}">
+            <label>Técnico responsable</label><select name="tecnico_responsable" required>
+                <option value="">Seleccione un técnico...</option>
+                ${tecnicosActivos.map(tecnico => `<option value="${escaparHTML(tecnico.nombre)}" ${aire?.tecnicoResponsable === tecnico.nombre ? 'selected' : ''}>${escaparHTML(tecnico.nombre)}</option>`).join('')}
+            </select>
+            <label>Estado</label><select name="condicion">
+                ${['Operativo', 'En reparación', 'Defectuoso', 'Baja'].map(estado => `<option ${aire?.estado === estado ? 'selected' : ''}>${estado}</option>`).join('')}
+            </select>
+            <label>Observaciones</label><textarea name="observacion" maxlength="5000" rows="3">${escaparHTML(aire?.observacion || '')}</textarea>
+            <button type="submit" class="btn-primario">${aire ? 'Guardar Cambios' : 'Guardar Aire'}</button>
+        </form>`;
+    document.getElementById('modal').classList.add('active');
+}
+
+async function guardarAire(evento, id = null) {
+    evento.preventDefault();
+    const aire = Object.fromEntries(new FormData(evento.target));
+    try {
+        const response = await fetch('backend/api.php?action=aires', {
+            method: id ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            credentials: 'same-origin',
+            body: JSON.stringify(id ? { ...aire, id } : aire)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+            if (manejarSesionNoAutenticada(response)) return;
+            alert(result.error || `No se pudo ${id ? 'actualizar' : 'guardar'} el aire acondicionado.`);
+            return;
+        }
+        cerrarModal();
+        await cargarAiresDesdeBackend();
+    } catch (error) {
+        alert(`No se pudo conectar con el servidor para ${id ? 'actualizar' : 'guardar'} el aire acondicionado.`);
+    }
+}
+
+async function eliminarAire(id) {
+    if (!confirm('¿Eliminar este aire acondicionado? Esta acción no se puede deshacer.')) return;
+    try {
+        const response = await fetch('backend/api.php?action=aires', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            credentials: 'same-origin',
+            body: JSON.stringify({ id })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+            if (manejarSesionNoAutenticada(response)) return;
+            alert(result.error || 'No se pudo eliminar el aire acondicionado.');
+            return;
+        }
+        await cargarAiresDesdeBackend();
+    } catch (error) {
+        alert('No se pudo conectar con el servidor para eliminar el aire acondicionado.');
     }
 }
 
