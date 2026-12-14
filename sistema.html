@@ -74,7 +74,7 @@
                 <nav class="sidebar-nav" aria-label="Navegación principal">
                     <button class="tab-btn active" data-tab="inicio"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></button>
                     <button class="tab-btn" data-tab="inventario"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><span>Inventario</span></button>
-                    <button class="tab-btn" data-tab="aires"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M7 8h10M7 16h10m-8-8v8m6-8v8"/></svg><span>Aires acondicionados</span></button>
+                    <button class="tab-btn" data-tab="aires"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M7 8h10M7 16h10m-8-8v8m6-8v8"/></svg><span>Aires y sillas</span></button>
                     <button class="tab-btn" data-tab="ordenes"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v12H4V4h4Zm7 0v5h5M8 13h8m-8 4h8"/></svg><span>Órdenes</span></button>
                     <button class="tab-btn" data-tab="preventivos"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5l3 2m5-3a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg><span>Preventivos</span></button>
                     <button class="tab-btn" data-tab="catalogos"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/></svg><span>Catálogos</span></button>
@@ -294,24 +294,50 @@
             </div>
         </section>
 
-        <!-- AIRES ACONDicionados -->
+        <!-- INVENTARIO DE AIRES Y SILLAS -->
         <section id="aires" class="tab-content">
-            <div class="barra-acciones">
-                <h2>Inventario de Aires Acondicionados</h2>
-                <div class="toolbar-actions inventory-actions">
-                    <button class="btn-primario" type="button" onclick="abrirFormAire()">+ Nuevo Aire</button>
-                </div>
-                <input type="text" id="buscar-aire" placeholder="Buscar aire acondicionado..." oninput="filtrarAires()">
+            <h2>Inventario de Aires y Sillas</h2>
+            <div class="pestanas-int" aria-label="Tipo de inventario">
+                <button class="pestana-int active" type="button" data-inventario="aires">Aires acondicionados</button>
+                <button class="pestana-int" type="button" data-inventario="sillas">Sillas</button>
             </div>
-            <div class="tabla-contenedor">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Código</th><th>Tipo</th><th>Marca</th><th>Modelo</th><th>Capacidad</th><th>Ubicación</th><th>Dependencia</th><th>Responsable</th><th>Técnico responsable</th><th>Estado</th><th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabla-aires"></tbody>
-                </table>
+            <div id="inventario-aires" class="cat-contenido active">
+                <div class="barra-acciones">
+                    <h3>Aires acondicionados</h3>
+                    <div class="toolbar-actions inventory-actions">
+                        <button class="btn-primario" type="button" onclick="abrirFormAire()">+ Nuevo Aire</button>
+                    </div>
+                    <input type="text" id="buscar-aire" placeholder="Buscar aire acondicionado..." oninput="filtrarAires()">
+                </div>
+                <div class="tabla-contenedor">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Código</th><th>Tipo</th><th>Marca</th><th>Modelo</th><th>Capacidad</th><th>Ubicación</th><th>Dependencia</th><th>Responsable</th><th>Técnico responsable</th><th>Estado</th><th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-aires"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="inventario-sillas" class="cat-contenido">
+                <div class="barra-acciones">
+                    <h3>Inventario de sillas</h3>
+                    <div class="toolbar-actions inventory-actions">
+                        <button class="btn-primario" type="button" onclick="abrirFormSilla()">+ Nueva Silla</button>
+                    </div>
+                    <input type="text" id="buscar-silla" placeholder="Buscar silla..." oninput="filtrarSillas()">
+                </div>
+                <div class="tabla-contenedor">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Código</th><th>Tipo</th><th>Material</th><th>Color</th><th>Ubicación</th><th>Dependencia</th><th>Responsable</th><th>Estado</th><th>Observaciones</th><th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-sillas"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 

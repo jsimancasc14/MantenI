@@ -41,6 +41,7 @@ let csrfToken = '';
 let totalImpresoras = 0;
 let impresorasInventario = [];
 let airesInventario = [];
+let sillasInventario = [];
 const preventivosSeleccionados = new Set();
 
 function cargarDB() {
@@ -108,7 +109,8 @@ async function mostrarApp() {
         cargarInventarioDesdeBackend(),
         cargarOperacionesDesdeBackend(),
         cargarResumenImpresorasDesdeBackend(),
-        cargarAiresDesdeBackend()
+        cargarAiresDesdeBackend(),
+        cargarSillasDesdeBackend()
     ]);
     document.getElementById('login-screen')?.classList.add('hidden');
     document.getElementById('app-shell')?.classList.remove('hidden');
@@ -485,12 +487,20 @@ document.querySelectorAll('.module-btn').forEach(btn => {
     });
 });
 document.getElementById('tecnico-asignado')?.addEventListener('change', cargarOrdenes);
-document.querySelectorAll('.pestana-int').forEach(btn => {
+document.querySelectorAll('#catalogos .pestana-int').forEach(btn => {
     btn.addEventListener('click', () => {
-        document.querySelectorAll('.pestana-int').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.cat-contenido').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('#catalogos .pestana-int').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#catalogos .cat-contenido').forEach(c => c.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById(`cat-${btn.dataset.cat}`).classList.add('active');
+    });
+});
+document.querySelectorAll('#aires .pestana-int').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('#aires .pestana-int').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#aires .cat-contenido').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`inventario-${btn.dataset.inventario}`).classList.add('active');
     });
 });
 
@@ -1162,6 +1172,152 @@ async function eliminarAire(id) {
         await cargarAiresDesdeBackend();
     } catch (error) {
         alert('No se pudo conectar con el servidor para eliminar el aire acondicionado.');
+    }
+}
+
+async function cargarSillasDesdeBackend() {
+    const response = await fetch('backend/api.php?action=sillas', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok || !Array.isArray(result.data)) {
+        throw new Error(result.error || 'No se pudo leer el inventario de sillas.');
+    }
+    sillasInventario = result.data.map(silla => ({
+        id: silla.codigo,
+        sillaId: Number(silla.id),
+        tipo: silla.tipo,
+        material: silla.material || '',
+        color: silla.color || '',
+        dependencia: silla.dependencia,
+        sede: silla.sede || '',
+        responsable: silla.responsable || '',
+        estado: silla.condicion,
+        observacion: silla.observacion || ''
+    }));
+    cargarSillas(document.getElementById('buscar-silla')?.value || '');
+}
+
+function filtrarSillas() {
+    cargarSillas(document.getElementById('buscar-silla')?.value || '');
+}
+
+function cargarSillas(filtro = '') {
+    const tabla = document.getElementById('tabla-sillas');
+    if (!tabla) return;
+    const termino = filtro.trim().toLowerCase();
+    let datos = [...sillasInventario];
+    if (termino) {
+        datos = datos.filter(silla => [
+            silla.id, silla.tipo, silla.material, silla.color,
+            silla.dependencia, silla.sede, silla.responsable,
+            silla.estado, silla.observacion
+        ].some(valor => String(valor || '').toLowerCase().includes(termino)));
+    }
+    tabla.innerHTML = datos.map(silla => `
+        <tr>
+            <td data-label="Código"><strong>${escaparHTML(silla.id)}</strong></td>
+            <td data-label="Tipo">${escaparHTML(silla.tipo)}</td>
+            <td data-label="Material">${escaparHTML(silla.material)}</td>
+            <td data-label="Color">${escaparHTML(silla.color)}</td>
+            <td data-label="Ubicación">${escaparHTML(silla.sede)}</td>
+            <td data-label="Dependencia">${escaparHTML(silla.dependencia)}</td>
+            <td data-label="Responsable">${escaparHTML(silla.responsable)}</td>
+            <td data-label="Estado">${etiquetaEstado(silla.estado)}</td>
+            <td data-label="Observaciones">${escaparHTML(silla.observacion)}</td>
+            <td data-label="Acciones">
+                <button class="btn-text" type="button" onclick="abrirFormSilla(${silla.sillaId})">Editar</button>
+                <button class="btn-text btn-eliminar" type="button" onclick="eliminarSilla(${silla.sillaId})">Eliminar</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function abrirFormSilla(id = null) {
+    const silla = id ? sillasInventario.find(item => item.sillaId === Number(id)) : null;
+    if (id && !silla) return alert('No se encontró la silla seleccionada.');
+    const dependencias = obtenerDependenciasEquipo();
+    const dependenciaSeleccionada = normalizarNombreDependencia(silla?.dependencia);
+    document.getElementById('modal-cuerpo').innerHTML = `
+        <h2>${silla ? 'Editar Silla' : 'Registrar Nueva Silla'}</h2>
+        <form onsubmit="guardarSilla(event, ${silla ? silla.sillaId : 'null'})">
+            <label>Código</label><input name="codigo" required maxlength="50" value="${escaparHTML(silla?.id || '')}">
+            <label>Tipo</label><select name="tipo" required>
+                ${['Oficina', 'Ergonómica', 'Visitante', 'Plástica', 'Con brazos', 'Otro'].map(tipo => `<option ${silla?.tipo === tipo ? 'selected' : ''}>${tipo}</option>`).join('')}
+            </select>
+            <label>Material</label><input name="material" maxlength="100" placeholder="Ej: metal y tela" value="${escaparHTML(silla?.material || '')}">
+            <label>Color</label><input name="color" maxlength="50" value="${escaparHTML(silla?.color || '')}">
+            <label>Dependencia</label><select name="dependencia" required>
+                <option value="">Seleccione una dependencia...</option>
+                ${dependencias.map(dependencia => `<option value="${escaparHTML(dependencia)}" ${dependenciaSeleccionada === normalizarNombreDependencia(dependencia) ? 'selected' : ''}>${escaparHTML(dependencia)}</option>`).join('')}
+            </select>
+            <label>Sede o ubicación</label><input name="sede" maxlength="100" value="${escaparHTML(silla?.sede || '')}">
+            <label>Responsable</label><input name="responsable" maxlength="100" value="${escaparHTML(silla?.responsable || '')}">
+            <label>Estado</label><select name="condicion">
+                ${['Operativo', 'En reparación', 'Defectuoso', 'Baja'].map(estado => `<option ${silla?.estado === estado ? 'selected' : ''}>${estado}</option>`).join('')}
+            </select>
+            <label>Observaciones</label><textarea name="observacion" maxlength="5000" rows="3">${escaparHTML(silla?.observacion || '')}</textarea>
+            <button type="submit" class="btn-primario">${silla ? 'Guardar Cambios' : 'Guardar Silla'}</button>
+        </form>`;
+    document.getElementById('modal').classList.add('active');
+}
+
+async function guardarSilla(evento, id = null) {
+    evento.preventDefault();
+    const silla = Object.fromEntries(new FormData(evento.target));
+    let response;
+    let result;
+    try {
+        response = await fetch('backend/api.php?action=sillas', {
+            method: id ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            credentials: 'same-origin',
+            body: JSON.stringify(id ? { ...silla, id } : silla)
+        });
+        result = await response.json();
+    } catch (error) {
+        alert(`No se pudo conectar con el servidor para ${id ? 'actualizar' : 'guardar'} la silla.`);
+        return;
+    }
+    if (!response.ok || !result.ok) {
+        if (manejarSesionNoAutenticada(response)) return;
+        alert(result.error || `No se pudo ${id ? 'actualizar' : 'guardar'} la silla.`);
+        return;
+    }
+    cerrarModal();
+    try {
+        await cargarSillasDesdeBackend();
+    } catch (error) {
+        alert(`La silla se ${id ? 'actualizó' : 'guardó'}, pero no se pudo actualizar la lista. Recarga el inventario.`);
+    }
+}
+
+async function eliminarSilla(id) {
+    if (!confirm('¿Eliminar esta silla? Esta acción no se puede deshacer.')) return;
+    let response;
+    let result;
+    try {
+        response = await fetch('backend/api.php?action=sillas', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            credentials: 'same-origin',
+            body: JSON.stringify({ id })
+        });
+        result = await response.json();
+    } catch (error) {
+        alert('No se pudo conectar con el servidor para eliminar la silla.');
+        return;
+    }
+    if (!response.ok || !result.ok) {
+        if (manejarSesionNoAutenticada(response)) return;
+        alert(result.error || 'No se pudo eliminar la silla.');
+        return;
+    }
+    try {
+        await cargarSillasDesdeBackend();
+    } catch (error) {
+        alert('La silla se eliminó, pero no se pudo actualizar la lista. Recarga el inventario.');
     }
 }
 
