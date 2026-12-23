@@ -45,52 +45,6 @@ body::before {
     box-shadow: inset 3px 0 #75d8c8;
 }
 
-.reports-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.report-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    min-height: 68px;
-    padding: 0.9rem 1rem;
-    border: 1px solid var(--borde);
-    border-radius: 12px;
-    background: var(--surface);
-}
-
-.report-item span {
-    color: var(--texto-suave);
-    font-size: 0.86rem;
-    font-weight: 700;
-}
-
-.report-item strong {
-    color: var(--primario);
-    font-size: 1.35rem;
-}
-
-#report-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-}
-
-@media (max-width: 1100px) {
-    .reports-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 760px) {
-    .reports-grid,
-    #report-list {
-        grid-template-columns: 1fr;
-    }
-}
-
 @media (min-width: 761px) and (max-height: 520px) {
     .sidebar {
         gap: 0.55rem;
@@ -378,8 +332,6 @@ body::before {
 
 .assistant-card,
 .panel-card,
-.report-panel,
-.report-card,
 .summary-box,
 .tabla-contenedor {
     border-color: var(--borde);
@@ -566,8 +518,6 @@ body.dark-mode .quick-actions,
 body.dark-mode .quick-action,
 body.dark-mode .assistant-card,
 body.dark-mode .panel-card,
-body.dark-mode .report-panel,
-body.dark-mode .report-card,
 body.dark-mode .summary-box,
 body.dark-mode .tabla-contenedor,
 body.dark-mode .modal-contenido {
