@@ -69,11 +69,15 @@ body::before {
 
     .sidebar-nav {
         gap: 0.25rem;
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: calc(100dvh - 5.5rem);
+        overflow-y: auto;
     }
 
     .tab-btn {
-        min-height: 36px;
-        padding: 0.42rem 0.65rem;
+        min-height: 32px;
+        padding: 0.28rem 0.65rem;
     }
 
     .sidebar-footer {
